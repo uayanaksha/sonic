@@ -24,9 +24,11 @@ listener ──HTTP──▶ sonic (Go, :8080)  ──reverse-proxy──▶ Ice
                                                         decodes any format → MP3)
 ```
 
-Only port **8080** is published. Icecast is bound to localhost and reached only
-through the Go proxy, so audio is single-port and same-origin. TLS is expected to
-be terminated by your existing reverse proxy in front of `:8080`.
+Icecast is bound to localhost and reached only through the Go proxy, so audio is
+single-port and same-origin. The Go server listens on **8080**. Public TLS is
+handled by a bundled **Caddy** reverse proxy (see Compose below), which serves
+HTTP on `:80` and automatic HTTPS on `:443`. If you already run your own reverse
+proxy, you can instead expose `:8080` directly and point your proxy at it.
 
 Categories are discovered from the **top-level** directories of the music volume.
 A category is any top-level folder containing at least one audio file (searched
@@ -42,16 +44,24 @@ recursively; `.mp3 .flac .m4a .aac .ogg .opus .wav .wma`). Example:
 
 ### Docker Compose (recommended)
 
+Brings up **sonic + Caddy**. Caddy is the public entry point and terminates TLS;
+sonic is internal-only.
+
 ```sh
-cp .env.example .env            # then set the passwords
+cp .env.example .env            # set passwords, SONIC_DOMAIN, ACME_EMAIL
 SONIC_MUSIC_PATH=/srv/music docker compose up -d --build
 ```
 
-`SONIC_MUSIC_PATH` is the host music directory (defaults to `./music`). To use an
-existing **named Docker volume** instead, see the commented block in
-`docker-compose.yml`.
+- `SONIC_DOMAIN` — your public domain (DNS A/AAAA → this host) for automatic
+  HTTPS; `localhost` for local testing; `:80` for plain HTTP on a bare IP.
+- `ACME_EMAIL` — Let's Encrypt contact (used only with a real domain).
+- `SONIC_MUSIC_PATH` — host music directory (defaults to `./music`). To use an
+  existing **named Docker volume** instead, see the commented block in
+  `docker-compose.yml`.
 
-### docker run
+Then browse to `https://<your-domain>` (HTTP on `:80` redirects to HTTPS).
+
+### docker run (no Caddy)
 
 ```sh
 docker build -t sonic -f deploy/Dockerfile .
@@ -88,8 +98,11 @@ Otherwise the proxy buffers the endless stream and playback stalls.
 | `ICECAST_SOURCE_PASSWORD` | _(required)_| Liquidsoap → Icecast source auth         |
 | `ICECAST_ADMIN_PASSWORD`  | _(required)_| Icecast admin auth                       |
 | `ICECAST_RELAY_PASSWORD`  | = source    | Icecast relay auth                       |
-| `SONIC_MUSIC_DIR`         | `/music`    | Music volume mount path                  |
+| `SONIC_MUSIC_DIR`         | `/music`    | Music volume mount path (in-container)   |
 | `SONIC_BITRATE`           | `128`       | MP3 stream bitrate (kbps)                |
+| `SONIC_DOMAIN`            | `localhost` | Caddy site address (domain / `:80`)      |
+| `ACME_EMAIL`              | _(set it)_  | Let's Encrypt contact email              |
+| `SONIC_MUSIC_PATH`        | `./music`   | Host music dir bind-mounted by Compose   |
 
 ## Updating the library
 

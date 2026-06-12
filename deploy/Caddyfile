@@ -1,0 +1,19 @@
+{
+	# ACME contact for Let's Encrypt / ZeroSSL. Set ACME_EMAIL in .env.
+	email {$ACME_EMAIL:admin@example.com}
+}
+
+# SONIC_DOMAIN controls how the site is served:
+#   - a real domain (DNS A/AAAA -> this host)  => automatic HTTPS on :443,
+#     with HTTP on :80 redirecting to HTTPS.
+#   - localhost (default)                      => HTTPS with Caddy's internal CA.
+#   - :80                                      => plain HTTP only (e.g. a bare
+#     public IP with no domain); set SONIC_DOMAIN=:80 in .env.
+{$SONIC_DOMAIN:localhost} {
+	# Reverse-proxy everything to the sonic container on the compose network.
+	# flush_interval -1 flushes every write immediately so the endless Icecast
+	# audio stream is delivered in real time (no buffering).
+	reverse_proxy sonic:8080 {
+		flush_interval -1
+	}
+}

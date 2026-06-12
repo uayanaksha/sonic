@@ -1,9 +1,12 @@
-# sonic — shared-broadcast music radio.
+# sonic — shared-broadcast music radio, fronted by Caddy for automatic HTTPS.
 #
-#   1. cp .env.example .env   and set the passwords
-#   2. point the music mount at your library (SONIC_MUSIC_PATH below, default ./music)
+#   1. cp .env.example .env   and set passwords (+ SONIC_DOMAIN / ACME_EMAIL)
+#   2. point the music mount at your library (SONIC_MUSIC_PATH, default ./music)
 #   3. docker compose up -d --build
-#   4. open http://localhost:8080  (put your TLS reverse proxy in front of :8080)
+#   4. browse to https://<your-domain>   (Caddy serves HTTP :80 + HTTPS :443)
+#
+# Caddy is the only public entry point; the sonic container is reachable only on
+# the internal compose network and is reverse-proxied by Caddy.
 
 services:
   sonic:
@@ -13,12 +16,11 @@ services:
     image: sonic
     container_name: sonic
     restart: unless-stopped
-    ports:
-      - "8080:8080"
+    expose:
+      - "8080"            # internal only; Caddy proxies to sonic:8080
     env_file:
       - .env
     environment:
-      # Required passwords come from .env; these have safe defaults.
       ICECAST_RELAY_PASSWORD: ${ICECAST_RELAY_PASSWORD:-}
       SONIC_BITRATE: ${SONIC_BITRATE:-128}
     volumes:
@@ -27,8 +29,8 @@ services:
       - ${SONIC_MUSIC_PATH:-./music}:/music:ro
       #
       # --- OR use an existing named Docker volume instead of the bind mount ---
-      # Comment the line above, uncomment the line below and the top-level
-      # `volumes:` block, and set MUSIC_VOLUME to your volume's name.
+      # Comment the line above, uncomment the line below and the `music` entry
+      # in the top-level `volumes:` block, and set MUSIC_VOLUME to its name.
       # - music:/music:ro
     healthcheck:
       test: ["CMD", "sonic", "wait", "--addr", "127.0.0.1:8080", "--timeout", "3s"]
@@ -37,8 +39,30 @@ services:
       retries: 3
       start_period: 20s
 
-# Uncomment to attach an existing external music volume (see note above).
-# volumes:
-#   music:
-#     external: true
-#     name: ${MUSIC_VOLUME:-sonic_music}
+  caddy:
+    image: caddy:2-alpine
+    container_name: sonic-caddy
+    restart: unless-stopped
+    depends_on:
+      sonic:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"     # HTTP/3
+    environment:
+      SONIC_DOMAIN: ${SONIC_DOMAIN:-localhost}
+      ACME_EMAIL: ${ACME_EMAIL:-admin@example.com}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data     # persists issued TLS certificates across restarts
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:
+  # Uncomment to attach an existing external music volume instead of a bind mount
+  # (also switch the sonic `volumes:` entry above). Set MUSIC_VOLUME to its name.
+  # music:
+  #   external: true
+  #   name: ${MUSIC_VOLUME:-sonic_music}
