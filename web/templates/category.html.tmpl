@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Name}} — sonic radio</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>📻 {{.Name}}</h1>
+</header>
+<main>
+  <audio id="player" controls autoplay preload="none" src="{{.StreamURL}}"></audio>
+  <div class="controls">
+    <button id="play" type="button">▶ Play</button>
+    <span id="status" class="status"></span>
+  </div>
+  <p class="now">♪ <span id="now" data-url="/now/{{.Mount}}">…</span></p>
+  <p class="hint">This is a live shared stream — everyone listening to this station
+  hears the same song at the same moment.</p>
+</main>
+<footer><a href="/">← all stations</a></footer>
+<script>
+(function () {
+  var a = document.getElementById('player');
+  var btn = document.getElementById('play');
+  var st = document.getElementById('status');
+  var now = document.getElementById('now');
+  function setStatus(t) { st.textContent = t; }
+  function play() {
+    var p = a.play();
+    if (p && p.catch) { p.catch(function () { setStatus('press play ▶'); }); }
+  }
+  btn.addEventListener('click', play);
+  a.addEventListener('playing', function () { setStatus('● live'); });
+  a.addEventListener('waiting', function () { setStatus('buffering…'); });
+  a.addEventListener('stalled', function () { setStatus('reconnecting…'); });
+
+  // Poll the now-playing title from Icecast metadata.
+  function fetchNow() {
+    fetch(now.dataset.url, { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (d) { now.textContent = (d.title && d.title.length) ? d.title : '— live —'; }
+      })
+      .catch(function () {});
+  }
+  fetchNow();
+  setInterval(fetchNow, 7000);
+
+  // Try autoplay; browsers block autoplay-with-sound without a gesture, in which
+  // case the Play button is the fallback.
+  play();
+})();
+</script>
+</body>
+</html>

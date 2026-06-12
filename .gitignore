@@ -1,0 +1,7 @@
+# compiled binary
+/sonic
+# generated liquidsoap config
+*.liq
+# local secrets
+.env
+music

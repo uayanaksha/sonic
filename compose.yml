@@ -1,0 +1,44 @@
+# sonic — shared-broadcast music radio.
+#
+#   1. cp .env.example .env   and set the passwords
+#   2. point the music mount at your library (SONIC_MUSIC_PATH below, default ./music)
+#   3. docker compose up -d --build
+#   4. open http://localhost:8080  (put your TLS reverse proxy in front of :8080)
+
+services:
+  sonic:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    image: sonic
+    container_name: sonic
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      # Required passwords come from .env; these have safe defaults.
+      ICECAST_RELAY_PASSWORD: ${ICECAST_RELAY_PASSWORD:-}
+      SONIC_BITRATE: ${SONIC_BITRATE:-128}
+    volumes:
+      # Bind-mount a host directory of music (read-only). Override the path:
+      #   SONIC_MUSIC_PATH=/srv/music docker compose up -d
+      - ${SONIC_MUSIC_PATH:-./music}:/music:ro
+      #
+      # --- OR use an existing named Docker volume instead of the bind mount ---
+      # Comment the line above, uncomment the line below and the top-level
+      # `volumes:` block, and set MUSIC_VOLUME to your volume's name.
+      # - music:/music:ro
+    healthcheck:
+      test: ["CMD", "sonic", "wait", "--addr", "127.0.0.1:8080", "--timeout", "3s"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+# Uncomment to attach an existing external music volume (see note above).
+# volumes:
+#   music:
+#     external: true
+#     name: ${MUSIC_VOLUME:-sonic_music}

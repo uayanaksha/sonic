@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sonic radio</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>📻 sonic radio</h1>
+  <p>Pick a station — each one plays continuously, like a radio.</p>
+</header>
+<main>
+{{- if .Categories}}
+<ul class="stations">
+{{- range .Categories}}
+  <li><a href="/{{.Mount}}">{{.Name}}</a></li>
+{{- end}}
+</ul>
+{{- else}}
+<p class="empty">No music found yet. Add folders under the music volume — each top-level folder becomes a station.</p>
+{{- end}}
+</main>
+<footer><span>{{len .Categories}} station(s)</span></footer>
+</body>
+</html>
